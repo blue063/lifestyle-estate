@@ -1,5 +1,15 @@
 import postgres from "npm:postgres@3.4.12";
 import {
+  contextFor,
+  deskAction,
+  finishTurn,
+  startTurn,
+  visitorRoom,
+} from "./live.ts";
+import { notifyDevices, pushDevice, pushKey } from "./notify.ts";
+import { websiteCopy } from "../_shared/website.js";
+declare const EdgeRuntime: { waitUntil(job: Promise<unknown>): void };
+import {
   actions,
   assistantSchema,
   Failure,
@@ -87,11 +97,15 @@ async function admin(req: Request) {
   );
   const session = JSON.parse(atob(payload)).session_id;
   if (!session) throw new Failure(401, "auth");
-  const [member] = await sql`select 1 from estate.admins a
+  const [member] = await sql`select a.is_admin from estate.chat_operators a
     join auth.sessions s on s.user_id=a.user_id
-    where a.user_id=${user.id}::uuid and a.email=lower(${user.email}) and s.id=${session}::uuid`;
+    where a.user_id=${user.id}::uuid and a.email=lower(${user.email}) and s.id=${session}::uuid order by a.is_admin desc limit 1`;
   if (!member) throw new Failure(403, "forbidden");
-  return user.id as string;
+  return {
+    user: user.id as string,
+    session: session as string,
+    isAdmin: member.is_admin as boolean,
+  };
 }
 async function limit(bucket: string, max: number, daily = false) {
   const [row] = await sql`insert into estate.quotas(bucket,window_start)
@@ -174,6 +188,10 @@ async function handle(req: Request) {
   const parsed = actions.safeParse(input);
   if (!parsed.success) throw new Failure(400, "input");
   const b = parsed.data;
+  if (b.action === "visitorRoom") {
+    await guestLimit(req, b.action);
+    return json(await visitorRoom(sql, b.visitor, b.before));
+  }
   if (
     b.action === "event" || b.action === "chat" || b.action === "request" ||
     b.action === "inquiry"
@@ -210,21 +228,131 @@ async function handle(req: Request) {
       if (site.analytics) await metric(b.event, b.villa, b.lang);
       return json({ ok: true });
     }
-    if (!assistant.enabled || !configured) throw new Failure(503, "offline");
-    await limit("chat-global", assistant.dailyLimit, true);
-    try {
-      const day = today();
-      const plan = await route(b, site, assistant, day, secret);
-      const reply = await answer(b, site, assistant, plan, day, occupied);
-      if (site.analytics) await metric("reply", b.villa, b.lang);
-      return json(reply);
-    } catch (e) {
-      if (site.analytics) await metric("chat_error", b.villa, b.lang);
-      throw e;
+    const day = today();
+    const turn = await startTurn(sql, b, site, assistant.enabled && configured);
+    if (turn.notify) {
+      const work = notifyDevices(sql).catch(() =>
+        console.warn("chat notification unavailable")
+      );
+      if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);
+      else await work;
     }
+    if (turn.ai) {
+      let reply = null;
+      try {
+        await limit("chat-global", assistant.dailyLimit, true);
+        const context = await contextFor(sql, turn.id, b);
+        const plan = await route(context, site, assistant, day, secret);
+        reply = await answer(context, site, assistant, plan, day, occupied);
+      } catch {
+        // Preserve the question and bring it to staff if the provider or quota is unavailable.
+      }
+      const saved = await finishTurn(
+        sql,
+        turn.id,
+        turn.revision,
+        reply,
+        websiteCopy(site, b.lang).liveWaiting,
+      );
+      if (saved && site.analytics) {
+        await metric(reply ? "reply" : "chat_error", b.villa, b.lang).catch(
+          () => {},
+        );
+      }
+    }
+    return json(await visitorRoom(sql, b.visitor!));
   }
 
-  const actor = await admin(req);
+  const identity = await admin(req);
+  const actor = identity.user;
+  if (
+    b.action === "rooms" || b.action === "room" || b.action === "readRoom" ||
+    b.action === "mode" || b.action === "reply"
+  ) {
+    const config = b.action === "mode" ? await settings() : null;
+    if (
+      b.action === "mode" && b.mode === "ai" &&
+      (!config?.assistant.enabled || !config.configured)
+    ) throw new Failure(409, "offline");
+    return json(await deskAction(sql, b, identity, config?.site));
+  }
+  if (b.action === "pushKey") return json(await pushKey(sql));
+  if (b.action === "pushDevice") {
+    await limit("device:" + actor, 12);
+    return json(await pushDevice(sql, identity, b.endpoint, b.enabled));
+  }
+  if (!identity.isAdmin) {
+    if (b.action !== "dashboard") throw new Failure(403, "forbidden");
+    const { site } = await settings();
+    return json({
+      staffOnly: true,
+      site: {
+        brand: site.brand,
+        villas: {
+          rung: { name: site.villas.rung.name },
+          rapee: { name: site.villas.rapee.name },
+        },
+      },
+    });
+  }
+  if (
+    b.action === "chatStaff" || b.action === "addStaff" ||
+    b.action === "removeStaff"
+  ) {
+    if (b.action === "addStaff") {
+      await limit("staff-add:" + actor, 6);
+      const [adminAccount] =
+        await sql`select 1 from estate.admins where email=${b.email}`;
+      if (adminAccount) throw new Failure(409, "already_admin");
+      const [known] =
+        await sql`select id from auth.users where lower(email)=${b.email} and deleted_at is null`;
+      let id = known?.id;
+      if (!id) {
+        // Provision an unconfirmed account. Only the mailbox owner can complete the usual email login.
+        const key =
+          JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default ||
+          Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+        if (!key) throw new Failure(503, "provision");
+        const response = await fetch(origin + "/auth/v1/admin/users", {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(9000),
+          headers: {
+            apikey: key,
+            ...(key.startsWith("sb_secret_")
+              ? {}
+              : { Authorization: "Bearer " + key }),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email: b.email, email_confirm: false }),
+        });
+        if (!response.ok) {
+          await response.body?.cancel();
+          throw new Failure(503, "provision");
+        }
+        id = (await response.json()).id;
+        if (!id) throw new Failure(503, "provision");
+      }
+      await sql.begin(async (tx) => {
+        await tx`insert into estate.chat_staff(email,user_id) values(${b.email},${id}) on conflict do nothing`;
+        await audit(tx, actor, "add_staff", id);
+      });
+    }
+    if (b.action === "removeStaff") {
+      await sql.begin(async (tx) => {
+        const [removed] =
+          await tx`delete from estate.chat_staff where user_id=${b.id} returning user_id`;
+        if (!removed) throw new Failure(404, "missing");
+        await tx`delete from estate.chat_devices where owner_id=${b.id}`;
+        await tx`update estate.conversations set assigned=null,mode='waiting',revision=revision+1,updated_at=clock_timestamp() where assigned=${b.id} and mode='staff'`;
+        await tx`select realtime.send('{}'::jsonb,'refresh','estate-desk',true)`;
+        await audit(tx, actor, "remove_staff", b.id);
+      });
+    }
+    const rows =
+      await sql`select s.user_id as id,s.email,u.email_confirmed_at is not null as verified from estate.chat_staff s join auth.users u on u.id=s.user_id order by s.created_at`;
+    return json({ rows });
+  }
   if (b.action === "inbox") {
     const rows =
       await sql`select id,created_at,email,message,villa,done from estate.inquiries order by created_at desc,id limit 21 offset ${

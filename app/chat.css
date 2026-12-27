@@ -411,3 +411,52 @@
     padding-block: 7px;
   }
 }
+.chat-from-team p {
+  background: #dfeee2;
+}
+.chat-from-team .chat-author {
+  color: #25503c;
+  font-weight: 600;
+}
+.chat-system {
+  align-self: center;
+  text-align: center;
+  color: #586356;
+  font-size: 0.8rem;
+  padding: 7px 4px;
+  line-height: 1.5;
+  max-width: 95%;
+}
+.chat-new-dot {
+  position: absolute;
+  right: 1px;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #d7592c;
+  border: 2px solid white;
+}
+.chat-tools {
+  column-gap: 9px;
+  row-gap: 2px;
+}
+.chat-tools button {
+  font-size: 0.78rem;
+}
+.chat-log > .chat-return {
+  align-self: center;
+  flex: none;
+}
+.chat-compose .chat-note {
+  font-size: 0.74rem;
+}
+@media (max-width: 420px) {
+  .chat-tools button {
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+  .chat-tools {
+    column-gap: 7px;
+  }
+}

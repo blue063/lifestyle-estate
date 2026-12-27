@@ -516,7 +516,6 @@ export default function Estate({ site, layout = "signature", initialVilla }) {
           </div>
         </footer>
         <AdminChat
-          key={detail?.id || "all"}
           t={t}
           search={search}
           onBook={(stay) => {

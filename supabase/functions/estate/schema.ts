@@ -145,6 +145,9 @@ export const shortcuts = [
   "chatContact",
   "chatServices",
 ] as const;
+const visitor = z.string().regex(/^[0-9a-f]{64}$/);
+const older = z.number().int().positive().safe().optional();
+const chatId = z.uuid();
 export const actions = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("event"),
@@ -154,6 +157,9 @@ export const actions = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("chat"),
+    visitor: visitor.optional(),
+    messageId: chatId.optional(),
+    handoff: z.boolean().default(false),
     lang: language,
     topic: string(180).default(""),
     shortcut: z.enum(shortcuts).optional(),
@@ -171,6 +177,44 @@ export const actions = z.discriminatedUnion("action", [
         ms.length % 2 === 1 &&
         ms.every((m, i) => m.role === (i % 2 ? "model" : "user"))
       ),
+  }),
+  z.object({ action: z.literal("visitorRoom"), visitor, before: older }),
+  z.object({
+    action: z.literal("rooms"),
+    page: z.int().min(0).max(100000).default(0),
+    filter: z.enum(["all", "unread", "ai", "waiting", "staff", "closed"])
+      .default("all"),
+    search: string(100).default(""),
+  }),
+  z.object({ action: z.literal("room"), id: chatId, before: older }),
+  z.object({
+    action: z.literal("readRoom"),
+    id: chatId,
+    through: z.int().positive(),
+  }),
+  z.object({
+    action: z.literal("mode"),
+    id: chatId,
+    mode: z.enum(["ai", "staff", "closed"]),
+    revision: z.int().nonnegative(),
+  }),
+  z.object({
+    action: z.literal("reply"),
+    id: chatId,
+    messageId: chatId,
+    text: field(1500),
+  }),
+  z.object({ action: z.literal("chatStaff") }),
+  z.object({
+    action: z.literal("addStaff"),
+    email: z.email().max(254).toLowerCase(),
+  }),
+  z.object({ action: z.literal("removeStaff"), id: z.uuid() }),
+  z.object({ action: z.literal("pushKey") }),
+  z.object({
+    action: z.literal("pushDevice"),
+    endpoint: z.url({ protocol: /^https$/ }).max(2048),
+    enabled: z.boolean(),
   }),
   z.object({
     action: z.literal("inquiry"),
@@ -225,6 +269,7 @@ export const actions = z.discriminatedUnion("action", [
   }),
 ]);
 
+export type Action = z.infer<typeof actions>;
 export type ChatQuery = Extract<z.infer<typeof actions>, { action: "chat" }>;
 export class Failure extends Error {
   constructor(public status: number, code: string) {

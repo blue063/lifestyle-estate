@@ -1,5 +1,18 @@
 export const areas = {rung:870,rapee:800};
 const entries={
+ liveAsk:["Talk to staff","คุยกับพนักงาน","转人工","Связаться с сотрудником"],
+ liveAgent:["Villa team","พนักงานวิลล่า","别墅工作人员","Команда виллы"],
+ liveWaiting:["Your request is in the team’s inbox. AI is paused. Stay on this site for the reply or leave an email message.","ส่งคำขอให้ทีมงานแล้ว AI หยุดตอบชั่วคราว เปิดหน้านี้ไว้เพื่อรอคำตอบ หรือฝากข้อความและอีเมลให้ทีมงานติดต่อกลับได้ค่ะ","已通知团队，AI 已暂停。请保留此页面等待回复或留下电子邮件。","Команда уведомлена, ИИ на паузе. Оставьте страницу открытой для ответа или оставьте сообщение с почтой."],
+ liveQueue:["Waiting for staff","รอพนักงานตอบ","等待人工回复","Ожидаем сотрудника"],
+ liveTaken:["A member of the villa team has joined. AI is paused.","พนักงานเข้ามาดูแลแชทนี้แล้ว AI หยุดตอบชั่วคราว","已接入人工客服，AI 已暂停。","Сотрудник подключился. ИИ на паузе."],
+ liveAuto:["The AI assistant is available again.","ส่งต่อให้ผู้ช่วย AI แล้วค่ะ","AI 助手已恢复。","ИИ снова на связи."],
+ liveClosed:["This chat has ended.","จบการสนทนาแล้ว","会话已结束。","Диалог завершён."],
+ liveNew:["Start a new chat","เริ่มแชทใหม่","开始新对话","Начать новый чат"],
+ liveOlder:["Earlier messages","ดูข้อความก่อนหน้า","较早的消息","Предыдущие сообщения"],
+ liveNote:["Chat is saved for the villa team. AI questions may go to Gemini. Do not send sensitive data.","ทีมงานเก็บประวัติแชทเพื่อให้บริการ คำถามถึง AI อาจส่งให้ Gemini โปรดอย่าส่งข้อมูลสำคัญ","聊天记录将提供给别墅团队。AI 问题可能会发送至 Gemini。请勿发送敏感信息。","Чат сохраняется для команды. Вопросы ИИ могут передаваться Gemini. Не отправляйте конфиденциальные данные."],
+ livePrivate:["Saved for the villa team. AI is paused.","ทีมงานเก็บประวัติเพื่อให้บริการ ขณะนี้ AI หยุดตอบ","聊天记录将提供给别墅团队，AI 已暂停。","Чат сохраняется для команды. ИИ на паузе."],
+ liveFailed:["Message could not be sent. Try again.","ส่งข้อความไม่ได้ ลองอีกครั้งค่ะ","无法发送，请重试。","Не удалось отправить сообщение. Повторите попытку."],
+ liveAlert:["New reply","มีข้อความใหม่","新回复","Новый ответ"],
  chatRates:["Rates & capacity","ราคาและจำนวนคน","房价及人数","Цены и вместимость"],
  chatHours:["Check-in & out","เวลาเข้า–ออก","入住和退房时间","Заезд и выезд"],
  chatMap:["Maps & travel","แผนที่และการเดินทาง","地图和交通","Карта и дорога"],

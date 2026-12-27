@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { estateApi } from "@/lib/api";
+import { useConversation } from "./use-conversation";
 import { useEstate, ContactLinks } from "./site-context";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
@@ -106,14 +107,21 @@ function ChatHistory({
   onBook,
   onPick,
   optionsOpen,
+  mode,
+  room,
+  older,
 }) {
   const { site } = useEstate();
   const log = useRef(null);
+  const previousTop = useRef(null);
   useLayoutEffect(() => {
     const box = log.current,
       last = box.lastElementChild;
-    if (last) box.scrollTop = last.offsetTop - 14;
-  }, [messages, busy, error, optionsOpen]);
+    if (previousTop.current && messages[0]?.id !== previousTop.current.id) {
+      box.scrollTop = box.scrollHeight - previousTop.current.height;
+      previousTop.current = null;
+    } else if (last) box.scrollTop = last.offsetTop - 14;
+  }, [messages.at(-1)?.id, messages[0]?.id, busy, error, optionsOpen]);
   return (
     <div
       className="chat-log"
@@ -132,42 +140,75 @@ function ChatHistory({
               : t.paused}
         </p>
       </div>
-      {messages.map(({ text, topic, role, links, stay, book }, index) =>
-        role === "model" ? (
-          <div key={index} className="chat-incoming">
-            <span className="chat-author">{t.chatTeam}</span>
-            <p>{text}</p>
-            {(links?.length > 0 || book) && (
-              <div className="chat-actions">
-                {links?.map(({ label, href }) => (
-                  <a
-                    key={href}
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {label}
-                    <ArrowUpRight size={14} />
-                  </a>
-                ))}
-                {book && site.requests && (
-                  <button type="button" onClick={() => onBook(stay)}>
-                    <CalendarDays size={15} />
-                    {stay?.start ? t.chatReview : t.check}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="chat-outgoing" key={index}>
-            <span className="sr-only">{t.chatYou}</span>
-            {topic && <small>{topic}</small>}
-            <p>{text}</p>
-          </div>
-        ),
+      {room?.more && (
+        <button
+          type="button"
+          className="chat-return"
+          onClick={() => {
+            previousTop.current = {
+              id: messages[0].id,
+              height: log.current.scrollHeight,
+            };
+            older();
+          }}
+        >
+          {t.liveOlder}
+        </button>
       )}
-      {!busy && site.chatReady && optionsOpen && (
+      {messages.map(
+        ({ id, text, topic, role, links, stay, book, created_at }, index) =>
+          role === "system" ? (
+            <div key={id} className="chat-system">
+              {text}
+            </div>
+          ) : role === "model" || role === "staff" ? (
+            <div
+              key={id || index}
+              className={
+                "chat-incoming " + (role === "staff" ? "chat-from-team" : "")
+              }
+            >
+              <span className="chat-author">
+                {role === "staff" ? t.liveAgent : t.chatTeam}
+                {created_at &&
+                  " · " +
+                    new Date(created_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+              </span>
+              <p>{text}</p>
+              {(links?.length > 0 || book) && (
+                <div className="chat-actions">
+                  {links?.map(({ label, href }) => (
+                    <a
+                      key={href}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {label}
+                      <ArrowUpRight size={14} />
+                    </a>
+                  ))}
+                  {book && site.requests && (
+                    <button type="button" onClick={() => onBook(stay)}>
+                      <CalendarDays size={15} />
+                      {stay?.start ? t.chatReview : t.check}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="chat-outgoing" key={id || "sending"}>
+              <span className="sr-only">{t.chatYou}</span>
+              {topic && <small>{topic}</small>}
+              <p>{text}</p>
+            </div>
+          ),
+      )}
+      {!busy && mode === "ai" && site.chatReady && optionsOpen && (
         <div className="chat-options" aria-label={t.chatOptions}>
           {options.map(([key, Icon]) => (
             <button key={key} type="button" onClick={() => onPick(key)}>
@@ -199,9 +240,13 @@ export function AdminChat({
   search,
 }) {
   const { site, lang, detail } = useEstate();
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const [messages, setMessages] = useState([]);
+  const { room, mode, busy, error, post, reset, optimistic, older, unread } =
+    useConversation(open, t);
+  const messages = optimistic
+    ? [...(room?.messages || []), optimistic]
+    : room?.messages || [];
+  const human = mode === "staff" || mode === "waiting";
+  const canWrite = mode !== "closed" && (site.chatReady || human);
   const [draft, setDraft] = useState("");
   const launcher = useRef(null);
   const panel = useRef(null);
@@ -230,46 +275,30 @@ export function AdminChat({
   }, [open]);
 
   const [staff, setStaff] = useState(null);
-  const [optionsOpen, setOptionsOpen] = useState(true);
+  const [optionsRequested, setOptionsOpen] = useState(false);
+  const optionsOpen = optionsRequested || !messages.length;
   const previous = messages.findLast((m) => m.stay)?.stay;
   const selected = previous || { ...search, villa: detail?.id || search.villa };
   const openStaff = (villa) => setStaff(villa && villa !== "any" ? villa : "");
-  async function send(event, shortcut) {
+  async function send(event, shortcut, handoff = false) {
     event?.preventDefault();
-    const text = shortcut ? t[shortcut] : draft.trim();
-    if (!text || busy || !site.chatReady) return;
-    const next = [...messages, { role: "user", text, topic }];
-    setMessages(next);
-    if (!shortcut) setDraft("");
-    setBusy(true);
+    const text = handoff ? t.liveAsk : shortcut ? t[shortcut] : draft.trim();
+    if (!text || busy || !canWrite) return;
+    if (!shortcut && !handoff) setDraft("");
     setOptionsOpen(false);
-    setError("");
-    if (!shortcut) input.current?.focus({ preventScroll: true });
-    try {
-      const reply = await estateApi({
-        action: "chat",
+    if (!shortcut && !handoff) input.current?.focus({ preventScroll: true });
+    const ok = await post(
+      {
         lang,
         topic: topic.slice(0, 180),
         villa: detail?.id || "",
         shortcut,
+        handoff,
         stay: selected,
-        messages: next.slice(-9).map(({ role, text }) => ({
-          role,
-          text: role === "model" ? "…" : text,
-        })),
-      });
-      setMessages([...next, { role: "model", ...reply }]);
-    } catch (e) {
-      setError(
-        e.message === "limit" || e.message === "quota"
-          ? t.tryLater
-          : t.chatError,
-      );
-      setMessages(messages);
-      if (!shortcut) setDraft(text);
-    } finally {
-      setBusy(false);
-    }
+      },
+      text,
+    );
+    if (!ok && !shortcut && !handoff) setDraft(text);
   }
 
   function handleKey(event) {
@@ -293,11 +322,12 @@ export function AdminChat({
         <Button
           ref={launcher}
           className="chat-launcher"
-          aria-label={t.chatTitle}
+          aria-label={unread ? t.liveAlert + " · " + t.chatTitle : t.chatTitle}
           hidden={hidden || open}
         >
           <MessageCircle size={23} aria-hidden />
           <span>{t.chatTitle}</span>
+          {unread && <i className="chat-new-dot" />}
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -325,8 +355,17 @@ export function AdminChat({
         >
           <header className="chat-head">
             <div>
-              <p>{site.brand}</p>
-              <Dialog.Title>{t.chatTitle}</Dialog.Title>
+              <p>
+                {site.brand}
+                {room?.number ? " · #" + room.number : ""}
+              </p>
+              <Dialog.Title>
+                {mode === "staff"
+                  ? t.liveAgent
+                  : mode === "waiting"
+                    ? t.liveQueue
+                    : t.chatTitle}
+              </Dialog.Title>
             </div>
             <Dialog.Close className="chat-close" aria-label={t.close}>
               <X size={20} />
@@ -342,7 +381,17 @@ export function AdminChat({
           ) : (
             <>
               <ChatHistory
-                {...{ t, messages, busy, error, onBook, optionsOpen }}
+                {...{
+                  t,
+                  messages,
+                  busy,
+                  error,
+                  onBook,
+                  optionsOpen,
+                  mode,
+                  room,
+                  older,
+                }}
                 onPick={(key) => send(null, key)}
               />
               <form className="chat-compose" onSubmit={send}>
@@ -354,9 +403,19 @@ export function AdminChat({
                 {(!site.chatReady || error) && (
                   <ContactLinks site={site} t={t} />
                 )}
-                {(site.inquiries || (site.chatReady && !optionsOpen)) && (
+                {(site.inquiries || site.chatReady) && mode !== "closed" && (
                   <div className="chat-tools">
-                    {site.chatReady && !optionsOpen && (
+                    {site.chatReady && !human && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => send(null, undefined, true)}
+                      >
+                        <Headphones size={14} />
+                        {t.liveAsk}
+                      </button>
+                    )}
+                    {!human && site.chatReady && !optionsOpen && (
                       <button
                         type="button"
                         disabled={busy}
@@ -378,7 +437,19 @@ export function AdminChat({
                     )}
                   </div>
                 )}
-                {site.chatReady && (
+                {mode === "closed" && (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      reset();
+                      setOptionsOpen(false);
+                      setDraft("");
+                    }}
+                  >
+                    {t.liveNew}
+                  </Button>
+                )}
+                {canWrite && (
                   <div className="chat-input-row">
                     <Textarea
                       readOnly={busy}
@@ -408,11 +479,13 @@ export function AdminChat({
                   </Button>
                 )}
                 <Dialog.Description className="chat-note">
-                  {site.chatReady
-                    ? t.chatNote
-                    : site.requests
-                      ? t.requestNote
-                      : t.contact}
+                  {human
+                    ? t.livePrivate
+                    : site.chatReady
+                      ? t.liveNote
+                      : site.requests
+                        ? t.requestNote
+                        : t.contact}
                 </Dialog.Description>
               </form>
             </>

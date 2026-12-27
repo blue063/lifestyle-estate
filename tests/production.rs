@@ -104,6 +104,31 @@ fn staff_inbox_requires_an_admin_and_inquiry_requires_consent() {
     );
 }
 #[test]
+fn live_chat_only_allows_scoped_reads_and_authorized_staff() {
+    let id = "bd307c65-52f0-429f-b13b-a308f148b370";
+    for action in [
+        json!({"action":"rooms"}),
+        json!({"action":"room","id":id}),
+        json!({"action":"readRoom","id":id,"through":1}),
+        json!({"action":"mode","id":id,"mode":"staff","revision":0}),
+        json!({"action":"reply","id":id,"text":"test","messageId":id}),
+        json!({"action":"chatStaff"}),
+        json!({"action":"pushKey"}),
+    ] {
+        assert_eq!(api(Some(action), 401)["error"], "auth");
+    }
+    assert_eq!(
+        api(Some(json!({"action":"visitorRoom","visitor":id})), 400)["error"],
+        "input"
+    );
+    let missing = api(
+        Some(json!({"action":"visitorRoom","visitor":"b".repeat(64)})),
+        200,
+    );
+    assert_eq!(missing["messages"], json!([]));
+    assert!(missing.get("signal").is_none());
+}
+#[test]
 fn rendered_metadata_and_crawl_rules_match_configuration() {
     let config = api(None, 200);
     let seo = &config["seo"];

@@ -12,6 +12,7 @@ import {
   Languages,
   LogOut,
   Mail,
+  MessageCircle,
   MessagesSquare,
   RefreshCw,
   Save,
@@ -21,12 +22,14 @@ import {
 } from "lucide-react";
 import { estateApi, supabaseUrl, publishable } from "@/lib/api";
 import { Overview, Requests, History, Messages } from "./reports";
+import { useDesk, DeskAlert, LiveDesk } from "./live";
 import { General, Content, Villas, Chat, Seo } from "./settings";
 
 const nav = [
   ["overview", "ภาพรวม", ChartNoAxesCombined],
   ["requests", "คำขอเข้าพัก", CalendarDays],
-  ["inbox", "ข้อความลูกค้า", Mail],
+  ["live", "แชทสด", MessageCircle],
+  ["inbox", "ข้อความฝากถึงทีม", Mail],
   ["villas", "วิลล่าและราคา", House],
   ["general", "ตั้งค่าเว็บไซต์", Settings2],
   ["content", "เนื้อหา 4 ภาษา", Languages],
@@ -158,7 +161,10 @@ function Login({ checking, error, logout }) {
             </>
           ) : (
             <>
-              <p>กรอกอีเมลผู้ดูแลเพื่อรับลิงก์เข้าสู่ระบบ ครั้งแรกให้กดยืนยันอีเมลจาก Supabase</p>
+              <p>
+                กรอกอีเมลผู้ดูแลหรือพนักงานแชทเพื่อรับลิงก์เข้าสู่ระบบ ครั้งแรกให้กดยืนยันอีเมลจาก
+                Supabase
+              </p>
               <form onSubmit={login}>
                 <label>
                   อีเมลผู้ดูแล
@@ -251,6 +257,7 @@ export default function Dashboard() {
       const result = await call({ action: "dashboard", days: range, page: p });
       if (turn !== active.current) return;
       setData(result);
+      if (result.staffOnly) setTab("live");
       setPage(p);
       setDays(range);
       setLoginError("");
@@ -346,8 +353,34 @@ export default function Dashboard() {
       setBusy(false);
     }
   }
+  const desk = useDesk(!!data && !!draft, tab, client, call, fail, () => {
+    setNotice(null);
+    setTab("live");
+  });
   if (!data || !draft)
     return <Login checking={waiting} error={loginError} logout={logout} />;
+  if (data.staffOnly)
+    return (
+      <div className="workspace">
+        <DeskAlert desk={desk} />
+        <header className="desk-head">
+          <div>
+            <small>{data.site.brand}</small>
+            <h1>แชทสด</h1>
+          </div>
+          <button className="secondary" onClick={logout}>
+            <LogOut size={16} />
+            ออกจากระบบ
+          </button>
+        </header>
+        {notice && (
+          <div className="feedback bad" role="alert">
+            {notice.text}
+          </div>
+        )}
+        <LiveDesk desk={desk} site={data.site} staffOnly />
+      </div>
+    );
   const { site, assistant } = draft;
   const update = (part, changes) => {
     setDraft((prev) => ({ ...prev, [part]: { ...prev[part], ...changes } }));
@@ -390,6 +423,9 @@ export default function Dashboard() {
             {nav.map(([id, title]) => (
               <option value={id} key={id}>
                 {title}
+                {id === "live" && desk.result.unread > 0
+                  ? " (" + desk.result.unread + ")"
+                  : ""}
                 {id === "inbox" && data.totals.unread > 0
                   ? " (" + data.totals.unread + ")"
                   : ""}
@@ -409,6 +445,9 @@ export default function Dashboard() {
             >
               <Icon size={18} />
               {title}
+              {id === "live" && desk.result.unread > 0 && (
+                <b>{desk.result.unread}</b>
+              )}
               {id === "inbox" && data.totals.unread > 0 && (
                 <b>{data.totals.unread}</b>
               )}
@@ -428,6 +467,7 @@ export default function Dashboard() {
         </div>
       </aside>
       <main className="workspace">
+        <DeskAlert desk={desk} />
         <header className="desk-head">
           <div>
             <span className="kicker">
@@ -527,6 +567,7 @@ export default function Dashboard() {
             </div>
           )}
         </form>
+        {tab === "live" && <LiveDesk desk={desk} site={data.site} />}
         {tab === "overview" && (
           <Overview
             {...{ data, days, busy }}

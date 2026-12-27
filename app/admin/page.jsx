@@ -1,5 +1,6 @@
 import Dashboard from "./dashboard";
 import "./dashboard.css";
+import "./live.css";
 
 export const metadata = {
   title: "จัดการเว็บไซต์ | Lifestyle Estate",

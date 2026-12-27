@@ -357,6 +357,8 @@ export function Requests({ data, page, more, busy, change }) {
 export function History({ rows }) {
   const names = {
     save: "บันทึกการตั้งค่า",
+    add_staff: "เพิ่มพนักงานแชท",
+    remove_staff: "ถอนสิทธิ์พนักงานแชท",
     rotate_key: "บันทึกคีย์ Gemini ใหม่",
     remove_key: "ลบคีย์ Gemini",
     ...labels,
