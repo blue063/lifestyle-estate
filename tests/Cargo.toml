@@ -8,5 +8,9 @@ publish = false
 name = "production"
 path = "production.rs"
 
+[[test]]
+name = "concierge"
+path = "concierge.rs"
+
 [dev-dependencies]
 serde_json = "1.0"

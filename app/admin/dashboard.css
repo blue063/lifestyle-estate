@@ -930,3 +930,50 @@
     gap: 14px;
   }
 }
+
+.console .chat-coverage > div,
+.console .staff-message > div:last-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.console .chat-coverage > div {
+  border-top: 1px solid #e2e6df;
+  padding: 10px 0;
+  font-size: 0.91rem;
+}
+.console .chat-coverage small {
+  margin: 0;
+}
+.console .faq-edit {
+  border-top: 1px solid #e2e6df;
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+}
+.console .faq-edit button {
+  justify-self: start;
+}
+.console .staff-message {
+  border-top: 1px solid #e2e6df;
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+  overflow-wrap: anywhere;
+}
+.console .staff-message p {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.console .staff-message a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #31543e;
+  text-decoration: underline;
+}
+.console .staff-message strong {
+  color: #32513c;
+}

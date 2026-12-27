@@ -20,12 +20,13 @@ import {
   X,
 } from "lucide-react";
 import { estateApi, supabaseUrl, publishable } from "@/lib/api";
-import { Overview, Requests, History } from "./reports";
+import { Overview, Requests, History, Messages } from "./reports";
 import { General, Content, Villas, Chat, Seo } from "./settings";
 
 const nav = [
   ["overview", "ภาพรวม", ChartNoAxesCombined],
   ["requests", "คำขอเข้าพัก", CalendarDays],
+  ["inbox", "ข้อความลูกค้า", Mail],
   ["villas", "วิลล่าและราคา", House],
   ["general", "ตั้งค่าเว็บไซต์", Settings2],
   ["content", "เนื้อหา 4 ภาษา", Languages],
@@ -389,6 +390,9 @@ export default function Dashboard() {
             {nav.map(([id, title]) => (
               <option value={id} key={id}>
                 {title}
+                {id === "inbox" && data.totals.unread > 0
+                  ? " (" + data.totals.unread + ")"
+                  : ""}
                 {id === "requests" && data.totals.pending > 0
                   ? " (" + data.totals.pending + ")"
                   : ""}
@@ -405,6 +409,9 @@ export default function Dashboard() {
             >
               <Icon size={18} />
               {title}
+              {id === "inbox" && data.totals.unread > 0 && (
+                <b>{data.totals.unread}</b>
+              )}
               {id === "requests" && data.totals.pending > 0 && (
                 <b>{data.totals.pending}</b>
               )}
@@ -477,6 +484,7 @@ export default function Dashboard() {
             {tab === "seo" && <Seo {...props} />}
             {tab === "chat" && (
               <Chat
+                site={site}
                 {...{
                   assistant,
                   configured: data.configured,
@@ -532,6 +540,14 @@ export default function Dashboard() {
             more={(p) => load(days, p)}
             change={(id, status) =>
               perform({ action: "status", id, status }, "อัปเดตสถานะแล้ว")
+            }
+          />
+        )}
+        {tab === "inbox" && (
+          <Messages
+            {...{ data, call, fail, busy }}
+            change={(id, done) =>
+              perform({ action: "handled", id, done }, "อัปเดตข้อความแล้ว")
             }
           />
         )}

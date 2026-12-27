@@ -516,8 +516,15 @@ export default function Estate({ site, layout = "signature", initialVilla }) {
           </div>
         </footer>
         <AdminChat
+          key={detail?.id || "all"}
           t={t}
-          onBook={() => booking(detail)}
+          search={search}
+          onBook={(stay) => {
+            if (!stay) return booking(detail);
+            setSearch({ ...stay, guests: stay.guests || 2 });
+            setEntry(stay.start && stay.end ? 1 : 0);
+            open("booking");
+          }}
           open={dialog === "contact"}
           onOpen={() => open("contact")}
           onClose={() => setDialog(null)}

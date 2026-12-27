@@ -47,6 +47,19 @@ const secureUrl = z.url({ protocol: /^https$/ }).max(700).refine((s) => {
   const u = new URL(s);
   return !u.username && !u.password;
 });
+const mapLink = secureUrl.refine((s) => {
+  if (!URL.canParse(s)) return false;
+  const u = new URL(s);
+  return !u.port && (
+    (["www.google.com", "google.com", "www.google.co.th", "google.co.th"]
+      .includes(u.hostname) &&
+      /^\/maps(?:\/|$)/.test(u.pathname)) ||
+    (["maps.google.com", "maps.google.co.th"].includes(u.hostname) &&
+      (u.pathname === "/" || /^\/maps(?:\/|$)/.test(u.pathname))) ||
+    (u.hostname === "maps.app.goo.gl" && /^\/[\w-]+\/?$/.test(u.pathname)) ||
+    (u.hostname === "goo.gl" && /^\/maps\/[\w-]+\/?$/.test(u.pathname))
+  );
+});
 const image = secureUrl.or(z.string().regex(/^\/images\/[a-z0-9-]+\.webp$/)).or(
   z.literal(""),
 );
@@ -63,6 +76,10 @@ const settingsFor = (
     rate: count(1000000).default(rate),
     fee: z.int().min(0).max(1000000).default(0),
     minimum: count(365).default(1),
+    address: string(350).default(""),
+    mapUrl: mapLink.or(z.literal("")).default(""),
+    airportMinutes: count(600).or(z.literal("")).default(""),
+    directions: string(700).default(""),
     photo: image.default(""),
     terrace: image.default(""),
     collection: image.default(""),
@@ -82,6 +99,8 @@ export const siteSchema = z.object({
   phone: z.string().trim().regex(/^[+0-9 ()-]{6,28}$/).or(z.literal(""))
     .default(""),
   contact: secureUrl.or(z.literal("")).default(""),
+  hours: string(180).default(""),
+  inquiries: z.boolean().default(true),
   checkIn: z.iso.time({ precision: -1 }).or(z.literal("")).default(""),
   checkOut: z.iso.time({ precision: -1 }).or(z.literal("")).default(""),
   seo: z.object({
@@ -109,6 +128,8 @@ export const assistantSchema = z.object({
     "gemini-3.1-flash-lite",
   ),
   prompt: string(3500).default(""),
+  faq: z.array(z.object({ question: field(180), answer: field(1000) })).max(30)
+    .default([]),
   dailyLimit: count(10000).default(100),
 });
 export type Site = z.infer<typeof siteSchema>;
@@ -116,6 +137,14 @@ export type Assistant = z.infer<typeof assistantSchema>;
 const language = lang.default("en");
 const newKey = z.string().trim().min(20).max(512).regex(/^[\x21-\x7e]+$/)
   .optional();
+export const shortcuts = [
+  "chatDates",
+  "chatRates",
+  "chatHours",
+  "chatMap",
+  "chatContact",
+  "chatServices",
+] as const;
 export const actions = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("event"),
@@ -126,7 +155,14 @@ export const actions = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("chat"),
     lang: language,
-    topic: string(120).default(""),
+    topic: string(180).default(""),
+    shortcut: z.enum(shortcuts).optional(),
+    stay: z.object({
+      start: day.or(z.literal("")),
+      end: day.or(z.literal("")),
+      guests: z.int().min(0).max(50),
+      villa: id.or(z.literal("any")),
+    }).optional(),
     villa: room,
     messages: z.array(
       z.object({ role: z.enum(["user", "model"]), text: field(1500) }),
@@ -135,6 +171,22 @@ export const actions = z.discriminatedUnion("action", [
         ms.length % 2 === 1 &&
         ms.every((m, i) => m.role === (i % 2 ? "model" : "user"))
       ),
+  }),
+  z.object({
+    action: z.literal("inquiry"),
+    email: z.email().max(254),
+    message: field(1200),
+    consent: z.literal(true),
+    villa: room,
+  }),
+  z.object({
+    action: z.literal("inbox"),
+    page: z.int().min(0).max(50000).default(0),
+  }),
+  z.object({
+    action: z.literal("handled"),
+    id: z.uuid(),
+    done: z.boolean(),
   }),
   z.object({
     action: z.literal("request"),
@@ -173,6 +225,7 @@ export const actions = z.discriminatedUnion("action", [
   }),
 ]);
 
+export type ChatQuery = Extract<z.infer<typeof actions>, { action: "chat" }>;
 export class Failure extends Error {
   constructor(public status: number, code: string) {
     super(code);
@@ -201,6 +254,7 @@ export async function generate(
   assistant: Assistant,
   instruction: string,
   messages: { role: "model" | "user"; text: string }[],
+  responseJsonSchema?: object,
 ) {
   const endpoint =
     `https://generativelanguage.googleapis.com/v1beta/models/${assistant.model}:generateContent`;
@@ -212,7 +266,13 @@ export async function generate(
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: instruction }] },
       contents: messages.map(({ role, text }) => ({ role, parts: [{ text }] })),
-      generationConfig: { maxOutputTokens: 850 },
+      generationConfig: responseJsonSchema
+        ? {
+          maxOutputTokens: 1400,
+          responseMimeType: "application/json",
+          responseJsonSchema,
+        }
+        : { maxOutputTokens: 850 },
     }),
   }).catch(() => {
     throw new Failure(503, "provider");

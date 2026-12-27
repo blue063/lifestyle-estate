@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext } from "react";
-import { villas as originals, copy } from "@/lib/content";
+import { villas as originals, websiteCopy } from "@/lib/content";
 export const SiteContext = createContext(null);
 export const useEstate = () => useContext(SiteContext);
 export function resolveVillas(site) {
@@ -22,17 +22,7 @@ export function resolveVillas(site) {
     };
   });
 }
-export function resolveCopy(site, lang) {
-  const t = copy(lang);
-  for (const key of Object.keys(t)) {
-    if (typeof t[key] === "string")
-      t[key] =
-        site.copy[lang]?.[key] ||
-        t[key].replaceAll("Lifestyle Estate", () => site.brand);
-  }
-  t.policies = site.copy[lang]?.policies || "";
-  return t;
-}
+export const resolveCopy = websiteCopy;
 export function ContactLinks({ site, t }) {
   return (
     <div className="direct-contact">

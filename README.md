@@ -8,7 +8,10 @@ Next.js App Router and Supabase in Singapore. The public website has English, Th
 - **วิลล่าและราคา** edits the two existing villas. Set nightly THB prices, one-time fees, minimum nights, capacity, room counts, photo URLs and manual closures. Closure ranges include the start night and exclude the end date.
 - **คำขอเข้าพัก** records requests and contact details. Confirming reserves the nights in one transaction. Leaving confirmed status releases them. Notify guests manually. No payment or calendar sync is performed.
 - **ตั้งค่าเว็บไซต์** controls branding, layout, language, contact details, check-in times, guest requests and analytics. **เนื้อหา 4 ภาษา** overrides the built-in copy. Blank overrides fall back to the original text.
-- **แชท Gemini** accepts a server-side key from [Google AI Studio](https://aistudio.google.com/apikey). Test the key, enable the assistant, and save. The test uses one generation. The default model is gemini-3.1-flash-lite with an application limit of 100 guest prompts per Thailand day. This limit is independent of Google's billing. The assistant sends up to nine recent messages to Gemini. The app database stores counters only for chat, with no chat transcripts. Never put private information in AI instructions.
+- **แชท Gemini** accepts a server-side key from [Google AI Studio](https://aistudio.google.com/apikey). Test the key, enable the assistant, and save. The test uses one generation. The default model is gemini-3.1-flash-lite with an application limit of 100 guest prompts per Thailand day. This limit is independent of Google's billing. Quick topics use live data directly. For free-form questions Gemini classifies the latest guest message with up to three preceding guest questions, date and villa context, public descriptions, FAQ titles and routing guidance. Only a validated list of topics, dates, villa, guest count and FAQ index can control a reply. The server renders answers from public fields, authored FAQ answers and occupied nights. It never uses generated URLs, returns model prose, books in chat or sends booking records to Gemini. Chat transcripts are not stored. Only put guest-safe information in routing guidance and FAQs.
+- **วิลล่าและราคา → ที่ตั้งและการเดินทาง** accepts a Google Maps share link, public address, approximate driving minutes from Phuket Airport, and travel notes for each villa. Until populated, the location is labelled as an area. Traffic and precise trip timing can be checked in Google Maps. **ตั้งค่าเว็บไซต์** controls staff hours, guest messaging and check-in/out. The dashboard lists missing fields under **แชท Gemini**. The website and function share the default four-language content in `supabase/functions/_shared/website.js`.
+- **ข้อความลูกค้า** contains only explicitly submitted, consented staff inquiries. The form stores an email, message and optional villa separately from AI. Reply manually using the email link, then mark the message as answered. No automatic delivery or stored AI conversation. Admins can disable this form in general settings. Restrict access and set a retention process for correspondence.
+- The calendar checks Asia/Bangkok dates, per-villa closures, confirmed nights, minimum stay, occupancy and one-time fees. An undated search shows up to three open ranges in the next 30 nights. The end is always the departure day. Availability reflects entries in this system. Keep external reservations in sync by closing those nights in admin.
 - **SEO และการแชร์** controls metadata, social image, canonical site root, Search Console verification and indexing. Indexing starts disabled. Enabling it exposes the home and two villa pages in the sitemap. Alternative layouts and admin pages remain noindex. Changing the canonical URL does not change domain or authentication settings.
 - **ภาพรวม** counts views, searches, chat opens/replies, and requests by day in Asia/Bangkok. Confirmed values use request date and current status. These represent estimated booking value. Repeated visits count again. The history tab shows recent changes.
 
@@ -23,10 +26,11 @@ npm run build
 npm start
 ~~~
 
-The production server listens on http://127.0.0.1:3417. Run the read-only checks with Cargo and curl. Set ESTATE_URL to test a deployed site. The API default is the Singapore project.
+The production server listens on http://127.0.0.1:3417. Run the read-only checks with Cargo, curl and Deno 2 on PATH (or set DENO_BIN to the Deno executable). The concierge tests inject a local transport and sample inventory, without a Gemini credential. Set ESTATE_URL to test a deployed site. The API default is the Singapore project.
 
 ~~~sh
-cargo test --locked --manifest-path tests/Cargo.toml
+cargo test --locked --manifest-path tests/Cargo.toml --test concierge
+cargo test --locked --manifest-path tests/Cargo.toml --test production
 deno check --no-lock --node-modules-dir=none supabase/functions/estate/index.ts
 ~~~
 

@@ -145,6 +145,18 @@ export function General({ site, update }) {
           wide
           {...item("contact")}
         />
+        <Field
+          label="เวลาทำการของทีมงาน (เวลาไทย)"
+          wide
+          placeholder="เช่น ทุกวัน 09:00 – 18:00"
+          maxLength={180}
+          {...item("hours")}
+        />
+        <Switch
+          label="ให้ลูกค้าฝากข้อความถึงพนักงาน"
+          help="ข้อความและอีเมลจะไปที่เมนูข้อความลูกค้า ทีมงานตอบกลับเองทางอีเมล ข้อมูลส่วนนี้จะไม่ส่งไปยัง Gemini"
+          {...item("inquiries")}
+        />
       </Block>
       <Block title="การเข้าพัก">
         <Switch
@@ -289,6 +301,42 @@ export function Villas({ site, update }) {
         ))}
       </Block>
       <Block
+        title="ที่ตั้งและการเดินทาง"
+        help="แชทใช้ข้อมูลของวิลล่าที่เลือก ให้ระบุเฉพาะข้อมูลที่เผยแพร่ได้ หากไม่มีที่อยู่และหมุด ระบบจะแสดงแผนที่ระดับย่าน"
+      >
+        <Field
+          label="ที่อยู่สำหรับลูกค้า"
+          wide
+          maxLength={350}
+          {...field("address")}
+        />
+        <Field
+          label="ลิงก์หมุด Google Maps"
+          type="url"
+          wide
+          maxLength={700}
+          placeholder="https://maps.app.goo.gl/…"
+          hint="ใช้ลิงก์แชร์จาก Google Maps เท่านั้น"
+          {...field("mapUrl")}
+        />
+        <Field
+          label="ขับรถจากสนามบินภูเก็ตโดยประมาณ (นาที)"
+          type="number"
+          min={1}
+          max={600}
+          step={1}
+          wide
+          {...field("airportMinutes")}
+        />
+        <Field
+          label="วิธีเดินทางและจุดสังเกต"
+          multiline={3}
+          maxLength={700}
+          wide
+          {...field("directions")}
+        />
+      </Block>
+      <Block
         title="ปิดรับจองเป็นช่วง"
         help="ปิดคืนแรกจนถึงคืนก่อนวันเปิดรับ วันที่ยืนยันจองแล้วจะปิดอัตโนมัติ"
       >
@@ -376,6 +424,7 @@ export function Villas({ site, update }) {
   );
 }
 export function Chat({
+  site,
   assistant,
   update,
   configured,
@@ -386,6 +435,9 @@ export function Chat({
   test,
 }) {
   const field = bind(assistant, update);
+  const faq = assistant.faq || [];
+  const changeFaq = (i, diff) =>
+    update({ faq: faq.map((f, j) => (i === j ? { ...f, ...diff } : f)) });
   return (
     <>
       <Block
@@ -449,7 +501,7 @@ export function Chat({
         </div>
         <Switch
           label="เปิดแชท AI"
-          help="คำถามและบริบทล่าสุดจะส่งไปยัง Google Gemini เมื่อปิด ระบบจะแสดงช่องทางติดต่อแทน"
+          help="ใช้ Gemini ตีความคำถามและบริบทล่าสุด ปุ่มหัวข้อด่วนตอบจากข้อมูลในระบบโดยตรง เมื่อปิดจะแสดงช่องทางติดต่อแทน"
           disabled={remove}
           {...field("enabled")}
         />
@@ -458,15 +510,85 @@ export function Chat({
         )}
       </Block>
       <Block
+        title="ข้อมูลที่แชทใช้ตอบลูกค้า"
+        help="ระบบตรวจปฏิทิน วันปิด ราคาสุทธิ และจำนวนผู้พักจากข้อมูลปัจจุบัน คำถามนอกเรื่องจะไม่ได้รับคำตอบ แชทไม่สามารถจองแทนลูกค้าได้"
+      >
+        <div className="full chat-coverage">
+          {[
+            [
+              "ช่องทางติดต่อ",
+              site.phone || site.email || site.contact,
+              "ตั้งค่าเว็บไซต์",
+            ],
+            ["เวลาทำการ", site.hours, "ตั้งค่าเว็บไซต์"],
+            [
+              "เวลาเช็กอินและเช็กเอาต์",
+              site.checkIn && site.checkOut,
+              "ตั้งค่าเว็บไซต์",
+            ],
+            ...Object.values(site.villas).flatMap((v) => [
+              [v.name + " · หมุด Google Maps", v.mapUrl, "วิลล่าและราคา"],
+              [v.name + " · เวลาจากสนามบิน", v.airportMinutes, "วิลล่าและราคา"],
+            ]),
+          ].map(([label, ready, where], i) => (
+            <div key={i}>
+              <span>{label}</span>
+              <small>{ready ? "✓ พร้อมใช้" : "เพิ่มที่ " + where}</small>
+            </div>
+          ))}
+        </div>
+      </Block>
+      <Block
+        title="คำถามที่พบบ่อย"
+        help="เพิ่มข้อมูลที่ลูกค้าอ่านได้ เช่น ที่จอดรถ สัตว์เลี้ยง หรือบริการเสริม Gemini จะจับคู่คำถามกับคำตอบที่บันทึกไว้ และใช้ภาษาตามที่คุณเขียน สูงสุด 30 ข้อ"
+      >
+        {faq.map((entry, i) => (
+          <div key={i} className="full faq-edit">
+            <Field
+              label={"คำถาม " + (i + 1)}
+              required
+              maxLength={180}
+              value={entry.question}
+              onChange={(question) => changeFaq(i, { question })}
+            />
+            <Field
+              label="คำตอบสำหรับลูกค้า"
+              required
+              multiline={3}
+              maxLength={1000}
+              value={entry.answer}
+              onChange={(answer) => changeFaq(i, { answer })}
+            />
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => update({ faq: faq.filter((_, j) => i !== j) })}
+            >
+              <Trash2 size={15} /> ลบข้อ {i + 1}
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="secondary"
+          disabled={faq.length >= 30}
+          onClick={() =>
+            update({ faq: [...faq, { question: "", answer: "" }] })
+          }
+        >
+          <Plus size={15} /> เพิ่มคำถาม
+        </button>
+      </Block>
+      <Block
         title="แนวทางสำหรับผู้ช่วย"
-        help="ระบบส่งข้อมูลวิลล่า ราคาตั้งต้นและช่องทางติดต่อให้ผู้ช่วยอัตโนมัติ ปรับคำทักทายได้ที่เนื้อหา 4 ภาษา"
+        help="ระบุคำเรียกอื่นของวิลล่าหรือวิธีแยกหัวข้อสำหรับ Gemini ข้อมูลที่ต้องการให้ลูกค้าได้รับให้เพิ่มในคำถามที่พบบ่อย"
       >
         <Field
-          label="ข้อมูลและวิธีตอบเพิ่มเติม"
+          label="คำแนะนำในการตีความคำถาม"
           multiline={8}
           wide
           maxLength={3500}
-          placeholder="เช่น วิธีเดินทาง บริการเสริม หรือเงื่อนไขยกเลิกที่พัก"
+          placeholder="เช่น เมื่อลูกค้าถามถึงบ้านบนเนิน ให้เลือก Villa Rung Arun"
           hint="ใส่เฉพาะข้อมูลที่ผู้เข้าพักอ่านได้ ห้ามใส่รหัสผ่านหรือข้อมูลลูกค้า"
           {...field("prompt")}
         />

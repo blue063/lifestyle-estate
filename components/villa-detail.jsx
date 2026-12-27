@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { AreaChart, BedDouble, ChevronLeft, ChevronRight, Play, UsersRound, Waves } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { available, nightsBetween, rate } from "@/lib/content";
+import { areas, available, nightsBetween, rate } from "@/lib/content";
 import { SearchFields, StayCalendar } from "./search-fields";
 import { Panel } from "./ui/dialog";
 import { Button } from "./ui/button";
@@ -51,7 +51,7 @@ export function VillaDetail({villa, t, lang, today, search, setSearch, onBook, l
         {(site.checkIn||site.checkOut)&&<p>{[site.checkIn&&t.in+" "+site.checkIn,site.checkOut&&t.out+" "+site.checkOut].filter(Boolean).join(" · ")}</p>}
         {t.policies&&<p style={{whiteSpace:"pre-line"}}>{t.policies}</p>}
         <div className="villa-facts">{[[BedDouble,t.count("bedrooms",villa.beds)],[UsersRound,t.count("guestsUnit",villa.capacity)],
-          [AreaChart,(first?870:800)+" m²"],[Waves,first?t.seaView:t.pool]].map(([Icon,value])=><span key={value}><Icon size={16}/>{value}</span>)}
+          [AreaChart,areas[villa.id]+" m²"],[Waves,first?t.seaView:t.pool]].map(([Icon,value])=><span key={value}><Icon size={16}/>{value}</span>)}
           {first && <span><Waves size={16}/>{t.pool}</span>}</div>
         <div className="villa-tiles">
           <button onClick={jumpToTour}><span><img src={villa.terrace} alt=""/><i><Play size={15} fill="currentColor"/></i></span>{t.tour}</button>

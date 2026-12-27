@@ -51,6 +51,8 @@ fn guest_data_has_only_public_configuration() {
         "key",
         "assistant",
         "requestsList",
+        "faq",
+        "inbox",
         "configured",
         "prompt",
         "audit",
@@ -83,6 +85,19 @@ fn dashboard_requires_auth_and_malformed_guest_requests_fail() {
     assert_eq!(
         api(
             Some(json!({"action":"chat","messages":[{"role":"model","text":"Invalid role"}]})),
+            400
+        )["error"],
+        "input"
+    );
+}
+#[test]
+fn staff_inbox_requires_an_admin_and_inquiry_requires_consent() {
+    assert_eq!(api(Some(json!({"action":"inbox"})), 401)["error"], "auth");
+    assert_eq!(
+        api(
+            Some(
+                json!({"action":"inquiry","email":"sample@example.invalid","message":"Validation test","consent":false})
+            ),
             400
         )["error"],
         "input"

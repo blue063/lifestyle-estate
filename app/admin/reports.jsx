@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowRight,
   CalendarCheck,
@@ -376,6 +376,97 @@ export function History({ rows }) {
           </div>
         ))}
       </dl>
+    </section>
+  );
+}
+export function Messages({ data, call, fail, busy, change }) {
+  const [page, setPage] = useState(0);
+  const [inbox, setInbox] = useState(null);
+  useEffect(() => {
+    let current = true;
+    setInbox(null);
+    call({ action: "inbox", page })
+      .then((rows) => {
+        if (current) setInbox(rows);
+      })
+      .catch((err) => {
+        if (current) {
+          setInbox({ error: true });
+          fail(err);
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [data, page]);
+  return (
+    <section className="box">
+      <h2>ข้อความถึงทีมงาน ({num(data.totals.unread || 0)} รอตอบ)</h2>
+      <p className="explain">
+        เฉพาะข้อความที่ลูกค้ากดส่งถึงพนักงานโดยตรง กดอีเมลเพื่อตอบกลับ
+        แล้วทำเครื่องหมายว่าตอบแล้ว
+      </p>
+      {!inbox ? (
+        <p role="status">กำลังโหลด…</p>
+      ) : inbox.error ? (
+        <p role="alert">โหลดข้อความไม่ได้ โปรดลองโหลดใหม่</p>
+      ) : (
+        <>
+          {!inbox.rows.length && (
+            <div className="quiet">
+              <Inbox size={32} />
+              <p>ยังไม่มีข้อความ</p>
+            </div>
+          )}
+          {inbox.rows.map((row) => (
+            <article key={row.id} className="staff-message">
+              <div>
+                <strong>{row.done ? "ตอบแล้ว" : "รอตอบ"}</strong> ·{" "}
+                {exact.format(new Date(row.created_at))}
+                {row.villa && " · " + data.site.villas[row.villa].name}
+              </div>
+              <p>{row.message}</p>
+              <div>
+                <a href={"mailto:" + row.email}>
+                  <Mail size={15} />
+                  {row.email}
+                </a>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => change(row.id, !row.done)}
+                >
+                  {row.done ? "เปลี่ยนเป็นรอตอบ" : "ทำเครื่องหมายว่าตอบแล้ว"}
+                </button>
+              </div>
+            </article>
+          ))}
+          {(page > 0 || inbox.more) && (
+            <div className="pages">
+              <button
+                type="button"
+                className="secondary"
+                aria-label="หน้าก่อน"
+                disabled={!page || busy}
+                onClick={() => setPage(page - 1)}
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span>{page + 1}</span>
+              <button
+                type="button"
+                className="secondary"
+                aria-label="หน้าถัดไป"
+                disabled={!inbox.more || busy}
+                onClick={() => setPage(page + 1)}
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }
