@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { estateApi, publishable, supabaseUrl } from "@/lib/api";
 import { mergeHistory, useSignal } from "@/lib/live";
 const storage = "estate-visitor-v1";
+const readPosition = storage + "-seen";
 function visitorKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -58,18 +59,27 @@ export function useConversation(open, t) {
       const key = sessionStorage.getItem(storage);
       if (/^[a-f0-9]{64}$/.test(key)) {
         token.current = key;
+        setLastSeen(Number(sessionStorage.getItem(readPosition)) || 0);
         refresh();
       }
     } catch {}
   }, []);
   useEffect(() => {
-    if (!open) return;
-    if (last) setLastSeen(last.id);
+    if (!open || !last) return;
     const visible = () => {
-      if (!document.hidden && last) setLastSeen(last.id);
+      if (document.hidden || !document.hasFocus()) return;
+      setLastSeen(last.id);
+      try {
+        sessionStorage.setItem(readPosition, String(last.id));
+      } catch {}
     };
+    visible();
+    window.addEventListener("focus", visible);
     document.addEventListener("visibilitychange", visible);
-    return () => document.removeEventListener("visibilitychange", visible);
+    return () => {
+      window.removeEventListener("focus", visible);
+      document.removeEventListener("visibilitychange", visible);
+    };
   }, [open, last?.id]);
   useEffect(() => {
     if (open && token.current) refresh();
@@ -128,6 +138,7 @@ export function useConversation(open, t) {
     retry.current = null;
     try {
       sessionStorage.removeItem(storage);
+      sessionStorage.removeItem(readPosition);
     } catch {}
     setRoom(null);
     setError("");

@@ -12,5 +12,9 @@ path = "production.rs"
 name = "concierge"
 path = "concierge.rs"
 
+[[test]]
+name = "live"
+path = "live.rs"
+
 [dev-dependencies]
 serde_json = "1.0"
