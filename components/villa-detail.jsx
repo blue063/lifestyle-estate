@@ -6,9 +6,11 @@ import { available, nightsBetween, rate } from "@/lib/content";
 import { SearchFields, StayCalendar } from "./search-fields";
 import { Panel } from "./ui/dialog";
 import { Button } from "./ui/button";
+import { useEstate } from "./site-context";
 import { VillaTour } from "./movement";
 
 export function VillaDetail({villa, t, lang, today, search, setSearch, onBook, layout}) {
+  const {site}=useEstate();
   const [photo,setPhoto]=useState(0);
   const [viewer,setViewer]=useState(null);
   const opener=useRef(null),tour=useRef(null);
@@ -22,7 +24,7 @@ export function VillaDetail({villa, t, lang, today, search, setSearch, onBook, l
   const scoped={...search,villa:villa.id};
   const nights=nightsBetween(scoped.start,scoped.end);
   const rateLabel=Number.isFinite(nights)&&nights>0&&scoped.start>=today?
-    (available(villa,scoped.start,scoped.end,scoped.guests||2)?rate(villa.rate*nights,lang):t.blocked):t.onRequest;
+    (available(villa,scoped.start,scoped.end,scoped.guests||2)?rate(villa.rate*nights+villa.fee,lang):t.blocked):t.onRequest;
   function changeSearch(update) { setSearch(prev=>update({...prev,villa:villa.id})); }
   function openViewer(type) {opener.current=document.activeElement;setViewer(type);}
   function jumpToTour() {tour.current?.scrollIntoView({behavior:reduced?"instant":"smooth",block:"start"});}
@@ -46,6 +48,8 @@ export function VillaDetail({villa, t, lang, today, search, setSearch, onBook, l
     <div className="frame villa-overview">
       <section className="villa-description">
         <h2>{first?t.villaHead0:t.villaHead1}</h2><p>{first?t.desc0:t.desc1}</p>
+        {(site.checkIn||site.checkOut)&&<p>{[site.checkIn&&t.in+" "+site.checkIn,site.checkOut&&t.out+" "+site.checkOut].filter(Boolean).join(" · ")}</p>}
+        {t.policies&&<p style={{whiteSpace:"pre-line"}}>{t.policies}</p>}
         <div className="villa-facts">{[[BedDouble,t.count("bedrooms",villa.beds)],[UsersRound,t.count("guestsUnit",villa.capacity)],
           [AreaChart,(first?870:800)+" m²"],[Waves,first?t.seaView:t.pool]].map(([Icon,value])=><span key={value}><Icon size={16}/>{value}</span>)}
           {first && <span><Waves size={16}/>{t.pool}</span>}</div>
@@ -60,7 +64,7 @@ export function VillaDetail({villa, t, lang, today, search, setSearch, onBook, l
         <SearchFields detail compact {...{t,lang,today}} search={scoped} setSearch={changeSearch}/>
         <StayCalendar {...{t,lang,today}} search={scoped} setSearch={changeSearch}/>
         <div className="availability-key"><span><i/>{t.free}</span><span><i/>{t.booked}</span><small>{t.calendarSource}</small></div>
-        <div className="stay-rate"><span>{t.stayRate}</span><strong>{rateLabel}</strong></div>
+        {villa.minimum>1&&<small>{t.minimum} {t.count("night",villa.minimum)}</small>}<div className="stay-rate"><span>{t.stayRate}</span><strong>{rateLabel}</strong></div>
         <Button className="date-cta" onClick={()=>onBook(villa)}>{t.checkDates}</Button>
       </aside>
     </div>

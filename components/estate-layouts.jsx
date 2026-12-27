@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowDown, ArrowUpRight, BedDouble, Check, ChevronDown, MapPin, PanelsTopLeft, UsersRound } from "lucide-react";
-import { villas } from "@/lib/content";
+import { useEstate } from "./site-context";
 import { HeroSlideshow } from "./hero-slideshow";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -12,12 +12,13 @@ const layouts = [["signature","Signature","/"],["terrace","Terrace","/terrace/"]
 const spring = {type:"spring", stiffness:380, damping:32};
 
 export function LayoutPicker({layout, t, detail, open, onOpenChange}) {
+  const {site}=useEstate();
   return <Popover open={open} onOpenChange={onOpenChange}>
     <PopoverTrigger className="layout-trigger" aria-label={t.layouts} title={t.layouts}>
       <PanelsTopLeft size={17}/><span>{layouts.find(([id])=>id===layout)[1]}</span><ChevronDown size={11}/>
     </PopoverTrigger>
     <PopoverContent className="layout-options" align="end" aria-label={t.layouts}>
-      {layouts.map(([id,name,path])=><a key={id} href={path+(detail?"#villa-"+detail.id:"")}
+      {layouts.map(([id,name,path])=><a key={id} href={(id==="signature"&&site.layout!=="signature"?"/?layout=signature":path)+(detail?"#villa-"+detail.id:"")}
         aria-current={id===layout?"page":undefined}>{name}{id===layout && <Check size={15}/>}</a>)}
     </PopoverContent>
   </Popover>;
@@ -32,7 +33,7 @@ function VillaFacts({villa,t}) {
 
 function VillaLink({villa,t,onVilla}) {
   const reduced=useReducedMotion();
-  return <motion.a className="layout-villa-link" href={"#villa-"+villa.id}
+  return <motion.a className="layout-villa-link" href={"/villas/"+villa.id+"/"}
     whileTap={reduced?undefined:{scale:.96}} transition={spring}
     onClick={event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();onVilla(villa);}}>
     {t.exploreVilla}<ArrowUpRight size={16}/>
@@ -40,6 +41,7 @@ function VillaLink({villa,t,onVilla}) {
 }
 
 export function TerraceHome({t,onVilla,onExplore,suspended,searchForm}) {
+  const {villas}=useEstate();
   const reduced=useReducedMotion();
   return <>
     <section className="terrace-opening frame">
@@ -52,7 +54,7 @@ export function TerraceHome({t,onVilla,onExplore,suspended,searchForm}) {
     {searchForm}
     <section id="villas" className="terrace-stories frame" aria-label={t.navVillas}>
       {villas.map((villa,i)=><article className="terrace-story" key={villa.id}>
-        <motion.a className="terrace-photo" href={"#villa-"+villa.id} aria-label={t.exploreVilla+" · "+villa.name}
+        <motion.a className="terrace-photo" href={"/villas/"+villa.id+"/"} aria-label={t.exploreVilla+" · "+villa.name}
           style={{viewTransitionName:"photo-"+villa.id}} whileHover={reduced?undefined:{scale:1.012}}
           whileTap={reduced?undefined:{scale:.984}} transition={spring}
           onClick={event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();onVilla(villa);}}>
@@ -68,6 +70,7 @@ export function TerraceHome({t,onVilla,onExplore,suspended,searchForm}) {
 }
 
 export function GalleryHome({t,onVilla,onBook,suspended,searchForm,initialVilla}) {
+  const {villas}=useEstate();
   const [id,setId]=useState(initialVilla || villas[0].id);
   const villa=villas.find(item=>item.id===id) || villas[0];
   const first=villa.id==="rung";

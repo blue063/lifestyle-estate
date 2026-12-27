@@ -4,7 +4,8 @@ import { CalendarDays, ChevronDown, House, UsersRound } from "lucide-react";
 import { Calendar } from "./ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { blocked, dayKey, locales, nextDay, villas } from "@/lib/content";
+import { useEstate } from "./site-context";
+import { blocked, dayKey, locales, nextDay } from "@/lib/content";
 
 function asDate(value) { return value ? new Date(value + "T12:00:00") : undefined; }
 export function shortDate(value, lang) {
@@ -50,6 +51,7 @@ function ChoiceField({icon, label, value, onChange, options}) {
   </Field>;
 }
 export function SearchFields({t,lang,search,setSearch,today,compact=false,detail=false}) {
+  const {villas}=useEstate();
   const villa = villas.find(v=>v.id===search.villa);
   function change(key,value) {
     setSearch(prev=>{
@@ -62,12 +64,13 @@ export function SearchFields({t,lang,search,setSearch,today,compact=false,detail
     <DateField checkIn label={t.in} value={search.start} minimum={today} {...{lang,t,villa}} onChange={v=>change("start",v)}/>
     <DateField label={t.out} value={search.end} minimum={nextDay(search.start||today)} {...{lang,t,villa}} onChange={v=>change("end",v)}/>
     <ChoiceField icon={UsersRound} label={t.guests} value={search.guests} onChange={v=>change("guests",Number(v))}
-      options={[...(!compact||detail?[[0,t.addGuests]]:[]),...Array.from({length:13},(_,i)=>[i+1,t.count("guestsUnit",i+1)])]}/>
+      options={[...(!compact||detail?[[0,t.addGuests]]:[]),...Array.from({length:Math.max(...villas.map(v=>v.capacity))},(_,i)=>[i+1,t.count("guestsUnit",i+1)])]}/>
     {!detail && <ChoiceField icon={House} label={compact?t.villa:t.map} value={search.villa} onChange={v=>change("villa",v)}
       options={[["any",compact?t.any:t.phuket],...villas.map((v,i)=>[v.id,compact?v.name:(i===0?t.area0:t.area1)])]}/>}
   </div>;
 }
 export function StayCalendar({t,lang,search,setSearch,today}) {
+  const {villas}=useEstate();
   const villa = villas.find(v=>v.id===search.villa);
   const choosingEnd = Boolean(search.start && !search.end);
   function choose(date) {

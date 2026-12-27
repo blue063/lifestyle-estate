@@ -1,2 +1,8 @@
-const nextConfig = { output: "export", trailingSlash: true, images: { unoptimized: true }, devIndicators: false };
+const nextConfig = {
+  trailingSlash: true,
+  images: { unoptimized: true },
+  devIndicators: false,
+  poweredByHeader: false,
+  htmlLimitedBots: /.*/,
+};
 export default nextConfig;

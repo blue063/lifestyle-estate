@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { useInView, useReducedMotion } from "motion/react";
-import { villas } from "@/lib/content";
+import { useEstate } from "./site-context";
 
-const estateSlides = [
+const estateSlides = villas => [
   { src: villas[0].terrace, villa: villas[0].name, caption: "terrace" },
   { src: villas[1].photo, villa: villas[1].name, caption: "garden" },
   { src: villas[0].photo, villa: villas[0].name, caption: "exterior" },
 ];
 const rotationDelay = 6000;
 
-export function HeroSlideshow({t, suspended, children, slides=estateSlides, caption=false, transitionName}) {
+export function HeroSlideshow({t, suspended, children, slides, caption=false, transitionName}) {
+  const {villas}=useEstate();
+  slides ||= estateSlides(villas);
   const region = useRef(null);
   const inView = useInView(region, {amount: 0.15});
   const reduced = useReducedMotion();

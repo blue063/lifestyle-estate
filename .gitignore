@@ -4,3 +4,7 @@ out/
 proposal-deck/dist/
 .vercel
 .env*
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env*
+tests/target/

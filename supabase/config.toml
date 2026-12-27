@@ -1,0 +1,14 @@
+project_id = "lifestyle-estate"
+
+[functions.estate]
+# Guest endpoints are public. Privileged actions verify the session and allowlist in the handler.
+verify_jwt = false
+
+[auth]
+site_url = "https://lifestyle-estate.vercel.app"
+additional_redirect_urls = ["https://lifestyle-estate.vercel.app/admin/"]
+enable_signup = false
+
+[auth.email]
+enabled = true
+enable_confirmations = true

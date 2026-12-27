@@ -69,3 +69,13 @@
   .chat-panel[data-state=open] { animation: open-chat .18s ease-out; }
   @keyframes open-chat { from { opacity: 0; transform: translateY(12px); } }
 }
+.direct-contact {display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.85rem;overflow-wrap:anywhere}
+.direct-contact:not(:empty){margin-bottom:12px}
+.direct-contact a{color:#2e5644;text-decoration:underline;text-underline-offset:3px}
+.chat-compose>.button{width:100%;margin-top:6px}
+.stay-request{display:grid;gap:14px;margin:18px 0;font-size:.9rem}
+.stay-request label:not(.permission){display:grid;gap:5px}
+.stay-request input:not([type=checkbox]){padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--white);font-size:16px}
+.stay-request input:focus-visible{outline:2px solid #536854;outline-offset:2px;text-decoration:none}
+.stay-request .permission{display:flex;gap:8px;align-items:flex-start}
+.stay-request input[type=checkbox]{margin-top:3px;accent-color:#364435;width:16px;height:16px;flex-shrink:0}
