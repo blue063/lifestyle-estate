@@ -308,6 +308,7 @@
   margin: 0 0 18px;
   box-shadow: 0 3px 18px #132b1810;
 }
+.console .hint.bad,
 .feedback.bad {
   background: #fff2eb;
   color: #873422;

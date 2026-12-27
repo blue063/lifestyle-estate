@@ -4,7 +4,7 @@ Next.js App Router and Supabase in Singapore. The public website has English, Th
 
 ## Operations
 
-- Open [Admin](https://lifestyle-estate.vercel.app/admin/), request a one-time email link and follow it. Public signups are disabled. An administrator needs a verified account and a matching ID and email in the private administrator table.
+- Open [Admin](https://lifestyle-estate.vercel.app/admin/), request a one-time email link and follow it. For a provisioned but unconfirmed account the form resends an email confirmation. Open the latest confirmation link on first use. Public signups remain disabled. An administrator needs a verified account and a matching ID and email in the private administrator table.
 - **วิลล่าและราคา** edits the two existing villas. Set nightly THB prices, one-time fees, minimum nights, capacity, room counts, photo URLs and manual closures. Closure ranges include the start night and exclude the end date.
 - **คำขอเข้าพัก** records requests and contact details. Confirming reserves the nights in one transaction. Leaving confirmed status releases them. Notify guests manually. No payment or calendar sync is performed.
 - **ตั้งค่าเว็บไซต์** controls branding, layout, language, contact details, check-in times, guest requests and analytics. **เนื้อหา 4 ภาษา** overrides the built-in copy. Blank overrides fall back to the original text.

@@ -62,29 +62,71 @@ function identity() {
 function Login({ checking, error, logout }) {
   const [email, setEmail] = useState(""),
     [busy, setBusy] = useState(false),
-    [message, setMessage] = useState("");
+    [message, setMessage] = useState(""),
+    [failed, setFailed] = useState(false),
+    [remaining, setRemaining] = useState(0);
+  const sending = useRef(false);
+  useEffect(() => {
+    if (!remaining) return;
+    const timer = setTimeout(
+      () => setRemaining((n) => Math.max(0, n - 1)),
+      1000,
+    );
+    return () => clearTimeout(timer);
+  }, [remaining]);
   async function login(e) {
     e.preventDefault();
+    if (sending.current || remaining > 0 || !email.trim()) return;
+    sending.current = true;
     setBusy(true);
+    setFailed(false);
     setMessage("");
+    const address = email.trim().toLowerCase();
+    const emailRedirectTo = "https://lifestyle-estate.vercel.app/admin/";
     try {
-      const { error } = await auth().signInWithOtp({
-        email: email.trim(),
-        options: {
-          shouldCreateUser: false,
-          emailRedirectTo: "https://lifestyle-estate.vercel.app/admin/",
-        },
+      const provider = auth();
+      let { error: issue } = await provider.signInWithOtp({
+        email: address,
+        options: { shouldCreateUser: false, emailRedirectTo },
       });
+      // GoTrue routes the first OTP for an unconfirmed account through signup.
+      // Resending confirmation reaches only an existing user and keeps signups closed.
+      if (
+        issue?.code === "signup_disabled" ||
+        issue?.code === "email_not_confirmed"
+      ) {
+        const confirmation = await provider.resend({
+          type: "signup",
+          email: address,
+          options: { emailRedirectTo },
+        });
+        issue = confirmation.error;
+      }
+      if (issue) {
+        setFailed(true);
+        if (issue.status === 429) {
+          setRemaining(60);
+          setMessage(
+            "ขอลิงก์ถี่เกินไป โปรดเปิดอีเมลล่าสุดหรือตรวจสแปม หากยังไม่พบ ให้รอแล้วลองอีกครั้ง",
+          );
+        } else if (issue.code === "email_address_not_authorized") {
+          setMessage(
+            "บริการอีเมลของ Supabase ยังไม่อนุญาตให้ส่งถึงที่อยู่นี้ โปรดตรวจสอบสมาชิกทีมและการตั้งค่า SMTP",
+          );
+        } else {
+          setMessage("ส่งอีเมลไม่สำเร็จ โปรดตรวจสอบอีเมลผู้ดูแลแล้วลองอีกครั้ง");
+        }
+        return;
+      }
+      setRemaining(60);
       setMessage(
-        error
-          ? error.status === 429
-            ? "ส่งลิงก์บ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่"
-            : "ส่งลิงก์ไม่สำเร็จ กรุณาตรวจสอบอีเมลผู้ดูแลและลองใหม่"
-          : "ตรวจสอบกล่องจดหมายและสแปม แล้วกดลิงก์ในอีเมลเพื่อเข้าสู่ระบบ",
+        "หากเป็นอีเมลผู้ดูแล ให้เปิดอีเมลล่าสุดจาก Supabase แล้วกดยืนยันอีเมลหรือเข้าสู่ระบบ หากไม่พบ โปรดตรวจสอบสแปม",
       );
     } catch {
+      setFailed(true);
       setMessage("เชื่อมต่อไม่ได้ กรุณาลองใหม่");
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -115,7 +157,7 @@ function Login({ checking, error, logout }) {
             </>
           ) : (
             <>
-              <p>กรอกอีเมลผู้ดูแลระบบเพื่อรับลิงก์เข้าใช้งานแบบครั้งเดียว</p>
+              <p>กรอกอีเมลผู้ดูแลเพื่อรับลิงก์เข้าสู่ระบบ ครั้งแรกให้กดยืนยันอีเมลจาก Supabase</p>
               <form onSubmit={login}>
                 <label>
                   อีเมลผู้ดูแล
@@ -123,18 +165,29 @@ function Login({ checking, error, logout }) {
                     placeholder="name@example.com"
                     type="email"
                     autoComplete="email"
+                    readOnly={busy}
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setMessage("");
+                    }}
                   />
                 </label>
-                <button disabled={busy} className="primary">
+                <button disabled={busy || remaining > 0} className="primary">
                   <Mail size={18} />
-                  {busy ? "กำลังส่ง…" : "ส่งลิงก์เข้าสู่ระบบ"}
+                  {busy
+                    ? "กำลังส่ง…"
+                    : remaining > 0
+                      ? "ขอใหม่ได้ใน " + remaining + " วินาที"
+                      : "ส่งลิงก์เข้าสู่ระบบ"}
                 </button>
               </form>
               {message && (
-                <p role="status" className="hint">
+                <p
+                  role={failed ? "alert" : "status"}
+                  className={failed ? "hint bad" : "hint"}
+                >
                   {message}
                 </p>
               )}
