@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AreaChart, BedDouble, ChevronLeft, ChevronRight, Play, UsersRound, Waves } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { areas, available, nightsBetween, rate } from "@/lib/content";
@@ -13,7 +13,7 @@ export function VillaDetail({villa, t, lang, today, search, setSearch, onBook, l
   const {site}=useEstate();
   const [photo,setPhoto]=useState(0);
   const [viewer,setViewer]=useState(null);
-  const opener=useRef(null),tour=useRef(null);
+  const opener=useRef(null),tour=useRef(null),thumbs=useRef(null);
   const reduced=useReducedMotion();
   const first=villa.id==="rung";
   const location=first?t.area0:t.area1;
@@ -21,16 +21,19 @@ export function VillaDetail({villa, t, lang, today, search, setSearch, onBook, l
     [villa.photo,t.overview],[villa.rooms[0],t.living],[villa.rooms[1],t.sleep],
     [villa.rooms[2],first?t.dining:t.garden],[villa.terrace,t.terrace]
   ];
+  const shots=[...pictures,...(villa.gallery||[]).map(([src,label])=>[src,label[lang]||label.en])];
+  const thumb=src=>src.startsWith("/images/")?src.replace("/images/","/images/thumbs/"):src;
   const scoped={...search,villa:villa.id};
   const nights=nightsBetween(scoped.start,scoped.end);
   const rateLabel=Number.isFinite(nights)&&nights>0&&scoped.start>=today?
     (available(villa,scoped.start,scoped.end,scoped.guests||2)?rate(villa.rate*nights+villa.fee,lang):t.blocked):t.onRequest;
   function changeSearch(update) { setSearch(prev=>update({...prev,villa:villa.id})); }
   function openViewer(type) {opener.current=document.activeElement;setViewer(type);}
+  useEffect(()=>{thumbs.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({block:"nearest",inline:"nearest"});},[photo,viewer]);
   function jumpToTour() {tour.current?.scrollIntoView({behavior:reduced?"instant":"smooth",block:"start"});}
   return <>
     <section className="villa-mast">
-      <motion.img key={pictures[photo][0]} src={pictures[photo][0]} alt={pictures[photo][1]}
+      <motion.img key={shots[photo][0]} src={shots[photo][0]} alt={shots[photo][1]}
         style={{viewTransitionName:layout==="signature"?undefined:"photo-"+villa.id}}
         initial={reduced || layout!=="signature"?false:{opacity:.45}} animate={{opacity:1}} transition={{duration:.32}}/>
       <div className="mast-overlay"/><div className="frame mast-inner">
@@ -72,9 +75,11 @@ export function VillaDetail({villa, t, lang, today, search, setSearch, onBook, l
     <div className="tour-end"><Button onClick={()=>onBook(villa)}>{t.book}</Button></div>
     {viewer && <Panel open wide title={viewer==="gallery"?t.photos:viewer==="plan"?t.floorPlan:t.mapTile}
       closeLabel={t.close} onClose={()=>setViewer(null)} restoreFocus={opener}>
-      {viewer==="gallery"?<div className="gallery-preview"><img src={pictures[photo][0]} alt={pictures[photo][1]}/>
-        <div><button className="round" aria-label={t.prevPhoto} onClick={()=>setPhoto((photo+4)%5)}><ChevronLeft/></button>
-        <span>{pictures[photo][1]} · {photo+1}/5</span><button className="round" aria-label={t.nextPhoto} onClick={()=>setPhoto((photo+1)%5)}><ChevronRight/></button></div></div>
+      {viewer==="gallery"?<div className="gallery-preview"><img src={shots[photo][0]} alt={shots[photo][1]}/>
+        <div><button className="round" aria-label={t.prevPhoto} onClick={()=>setPhoto((photo+shots.length-1)%shots.length)}><ChevronLeft/></button>
+        <span>{shots[photo][1]} · {photo+1}/{shots.length}</span><button className="round" aria-label={t.nextPhoto} onClick={()=>setPhoto((photo+1)%shots.length)}><ChevronRight/></button></div>
+        <div className="gallery-thumbs" ref={thumbs}>{shots.map(([src,name],i)=><button key={src} aria-label={name} aria-pressed={photo===i}
+          onClick={()=>setPhoto(i)}><img src={thumb(src)} alt="" loading="lazy" decoding="async"/></button>)}</div></div>
       :<figure className="tile-preview"><img src={"/images/"+villa.id+"-"+viewer+".webp"} alt={viewer==="plan"?t.planPreview:t.mapPreview}/>
         <figcaption>{viewer==="plan"?t.planPreview:t.mapPreview} · {villa.name} · {location}</figcaption></figure>}
     </Panel>}
